@@ -993,8 +993,9 @@ export default function GccTbcExamsPage({ onBack }: Props) {
                 src={viewingPhotoUrl}
                 alt="Full size"
                 style={{
-                  maxWidth: '100%',
-                  maxHeight: '100%',
+                  maxWidth: '78vw',
+                  maxHeight: '78vh',
+                  display: 'block',
                   objectFit: 'contain',
                   width: 'auto',
                   height: 'auto',
