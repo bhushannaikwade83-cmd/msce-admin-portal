@@ -17,6 +17,18 @@ import {
 } from '../lib/portalDistricts'
 import { fetchPortalInstituteAdminInvites } from '../lib/portalInstituteAdminInvites'
 import { downloadInstituteDirectoryPdf } from '../lib/instituteDirectoryPdf'
+import {
+  downloadAttendanceSplitCsv,
+  downloadAttendanceSplitPdf,
+  downloadNoFacePhotoCsv,
+  downloadNoFacePhotoPdf,
+  downloadUsageReportCsv,
+  downloadUsageReportPdf,
+  fetchAttendanceSplit,
+  fetchInstituteUsageRows,
+  fetchInstitutesNoFacePhoto,
+  summarizeUsage,
+} from '../lib/instituteUsageReport'
 import { usePortalAccess } from '../context/portal-access-context'
 import { InstituteDistrictFilter } from './InstituteDistrictFilter'
 import { fetchAllPaged } from '../lib/supabasePaged'
@@ -600,6 +612,9 @@ export function InstituteList({
   const [gpsEditing, setGpsEditing] = useState<{ institute: InstituteRow; line: PortalGpsAdminLine } | null>(null)
   const [reportInstitute, setReportInstitute] = useState<InstituteRow | null>(null)
   const [pdfExporting, setPdfExporting] = useState(false)
+  const [usageBusy, setUsageBusy] = useState(false)
+  const [attendanceBusy, setAttendanceBusy] = useState(false)
+  const [noPhotoBusy, setNoPhotoBusy] = useState(false)
   const [facePhotoStats, setFacePhotoStats] = useState({ total: 0, registered: 0, notRegistered: 0 })
 
   // Fetch face photo stats across all institutes
@@ -1003,6 +1018,59 @@ export function InstituteList({
     }
   }
 
+  async function exportUsageReport(kind: 'pdf' | 'csv') {
+    try {
+      setUsageBusy(true)
+      setError(null)
+      const usageRows = await fetchInstituteUsageRows({ excludeTest: true })
+      if (kind === 'pdf') downloadUsageReportPdf(usageRows)
+      else downloadUsageReportCsv(usageRows)
+      const s = summarizeUsage(usageRows)
+      setInfo(
+        `Usage report: ${s.total} institutes · using app ${s.using} · not using ${s.notUsing} (password not set ${s.passwordNotSet}, no invite ${s.noInvite}).`,
+      )
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setUsageBusy(false)
+    }
+  }
+
+  async function exportAttendanceSplit(kind: 'pdf' | 'csv') {
+    try {
+      setAttendanceBusy(true)
+      setError(null)
+      const split = await fetchAttendanceSplit()
+      if (kind === 'pdf') downloadAttendanceSplitPdf(split)
+      else downloadAttendanceSplitCsv(split)
+      setInfo(
+        `Password set: ${split.passwordSetTotal} · marking attendance ${split.marking.length} · not marking ${split.notMarking.length}.`,
+      )
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setAttendanceBusy(false)
+    }
+  }
+
+  async function exportNoFacePhoto(kind: 'pdf' | 'csv') {
+    try {
+      setNoPhotoBusy(true)
+      setError(null)
+      const report = await fetchInstitutesNoFacePhoto()
+      if (kind === 'pdf') downloadNoFacePhotoPdf(report)
+      else downloadNoFacePhotoCsv(report)
+      const students = report.rows.reduce((sum, r) => sum + r.totalStudents, 0)
+      setInfo(
+        `Total institutes: ${report.totalInstitutes} · no face photo: ${report.rows.length} institutes · ${students} students.`,
+      )
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setNoPhotoBusy(false)
+    }
+  }
+
   const load = useCallback(async () => {
     setError(null)
     setInfo(null)
@@ -1130,6 +1198,60 @@ export function InstituteList({
             title="Download summary + district breakdown + institute lists (pending vs completed) as PDF"
           >
             {pdfExporting ? 'PDF…' : '📄 Directory PDF'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => void exportUsageReport('pdf')}
+            disabled={loading || usageBusy}
+            title="PDF: summary + using-app list + not-using-app list (with address)"
+          >
+            {usageBusy ? 'Usage…' : '📄 Usage report PDF'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => void exportUsageReport('csv')}
+            disabled={loading || usageBusy}
+            title="CSV: summary + all institutes with usage status (using / not using) and reason"
+          >
+            ⬇ Usage report CSV
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => void exportAttendanceSplit('pdf')}
+            disabled={loading || attendanceBusy}
+            title="PDF: password-set institutes split into marking attendance and not marking attendance"
+          >
+            {attendanceBusy ? 'Attendance…' : '📄 Attendance split PDF'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => void exportAttendanceSplit('csv')}
+            disabled={loading || attendanceBusy}
+            title="CSV: password-set institutes with attendance_status (marking / not marking)"
+          >
+            ⬇ Attendance split CSV
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => void exportNoFacePhoto('pdf')}
+            disabled={loading || noPhotoBusy}
+            title="PDF: institutes where every student has no face photo (institute no, name, total students)"
+          >
+            {noPhotoBusy ? 'Face photo…' : '📄 No face photo PDF'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => void exportNoFacePhoto('csv')}
+            disabled={loading || noPhotoBusy}
+            title="CSV: institutes where every student has no face photo (institute no, name, total students)"
+          >
+            ⬇ No face photo CSV
           </button>
           <button
             type="button"

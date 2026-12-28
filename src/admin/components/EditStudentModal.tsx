@@ -31,6 +31,8 @@ export function EditStudentModal({ student, instituteLabel, onClose, onSaved }: 
   const [middleName, setMiddleName] = useState(initial.middle)
   const [lastName, setLastName] = useState(initial.last)
   const [year, setYear] = useState(String(student.year ?? `Year ${new Date().getFullYear()}`).trim())
+  const [formNo, setFormNo] = useState(String(student.form_serial_no ?? '').trim())
+  const [appNo, setAppNo] = useState(String(student.sr_no ?? '').trim())
   const [selectedSubjects, setSelectedSubjects] = useState<Set<string>>(() => {
     const subs = new Set<string>()
     for (let i = 1; i <= 8; i++) {
@@ -50,6 +52,8 @@ export function EditStudentModal({ student, instituteLabel, onClose, onSaved }: 
     setMiddleName(n.middle)
     setLastName(n.last)
     setYear(String(student.year ?? `Year ${new Date().getFullYear()}`).trim())
+    setFormNo(String(student.form_serial_no ?? '').trim())
+    setAppNo(String(student.sr_no ?? '').trim())
     const subs = new Set<string>()
     for (let i = 1; i <= 8; i++) {
       const sub = String(student[`sub${i}`] ?? '').trim()
@@ -71,6 +75,17 @@ export function EditStudentModal({ student, instituteLabel, onClose, onSaved }: 
     }
     const subjList = Array.from(selectedSubjects).sort()
 
+    const formNoTrim = formNo.trim()
+    const appNoTrim = appNo.trim()
+    if (formNoTrim && !/^\d+$/.test(formNoTrim)) {
+      setFormError('Form No must be a number.')
+      return
+    }
+    if (appNoTrim && !/^\d+$/.test(appNoTrim)) {
+      setFormError('App No must be a number.')
+      return
+    }
+
     setBusy(true)
     try {
       const sb = getSupabase()
@@ -79,6 +94,8 @@ export function EditStudentModal({ student, instituteLabel, onClose, onSaved }: 
         mname: mn || null,
         lname: ln,
         year: year.trim() ? parseInt(year.trim().replace(/\D/g, ''), 10) || new Date().getFullYear() : new Date().getFullYear(),
+        form_serial_no: formNoTrim ? parseInt(formNoTrim, 10) : null,
+        sr_no: appNoTrim ? parseInt(appNoTrim, 10) : null,
       }
 
       // Update individual sub1-sub8 fields from selected subjects
@@ -212,6 +229,28 @@ export function EditStudentModal({ student, instituteLabel, onClose, onSaved }: 
                 type="text"
                 value={year}
                 onChange={(e) => setYear(e.target.value)}
+                disabled={busy}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="edit-stu-form-no">Form No</label>
+              <input
+                id="edit-stu-form-no"
+                type="text"
+                inputMode="numeric"
+                value={formNo}
+                onChange={(e) => setFormNo(e.target.value.replace(/\D/g, ''))}
+                disabled={busy}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="edit-stu-app-no">App No</label>
+              <input
+                id="edit-stu-app-no"
+                type="text"
+                inputMode="numeric"
+                value={appNo}
+                onChange={(e) => setAppNo(e.target.value.replace(/\D/g, ''))}
                 disabled={busy}
               />
             </div>

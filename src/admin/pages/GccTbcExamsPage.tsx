@@ -8,6 +8,7 @@ import {
   type GccTbcStudentRow,
   type GccTbcDevice,
 } from '../lib/gcctbcApi'
+import { exportAllCentresCsv, exportCentreCsv } from '../lib/gcctbcExport'
 
 interface Props {
   onBack: () => void
@@ -54,6 +55,36 @@ export default function GccTbcExamsPage({ onBack }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [viewingPhotoUrl, setViewingPhotoUrl] = useState<string | null>(null)
+  const [exportBusy, setExportBusy] = useState(false)
+  const [exportMsg, setExportMsg] = useState<string | null>(null)
+  const [exportCentreCode, setExportCentreCode] = useState('')
+
+  async function handleExportCentre(centre: GccTbcCentre) {
+    try {
+      setExportBusy(true)
+      setExportMsg(null)
+      const count = await exportCentreCsv(centre)
+      setExportMsg(`✅ ${centre.centre_code}: exported ${count} students`)
+    } catch (err) {
+      setExportMsg(`❌ ${centre.centre_code}: ${err instanceof Error ? err.message : 'export failed'}`)
+    } finally {
+      setExportBusy(false)
+    }
+  }
+
+  async function handleExportAll() {
+    try {
+      setExportBusy(true)
+      setExportMsg(null)
+      await exportAllCentresCsv(centres, (done, total, code) => {
+        setExportMsg(code ? `Exporting ${code} (${done + 1}/${total})…` : `✅ Exported ${total} centres + summary`)
+      })
+    } catch (err) {
+      setExportMsg(`❌ Export failed: ${err instanceof Error ? err.message : 'unknown error'}`)
+    } finally {
+      setExportBusy(false)
+    }
+  }
 
   async function loadCentres() {
     try {
@@ -772,7 +803,44 @@ export default function GccTbcExamsPage({ onBack }: Props) {
         {/* ✅ ATTENDANCE SUMMARY TAB */}
         {tab === 'attendance' && (
           <div>
-            <h3>📊 Attendance Summary - {centres.length} Centres</h3>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '12px' }}>
+              <h3 style={{ margin: 0 }}>📊 Attendance Summary - {centres.length} Centres</h3>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <select
+                  value={exportCentreCode}
+                  onChange={(e) => setExportCentreCode(e.target.value)}
+                  disabled={exportBusy}
+                  style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid #ddd', fontSize: '14px' }}
+                >
+                  <option value="">Select centre…</option>
+                  {centres.map((c) => (
+                    <option key={c.centre_code} value={c.centre_code}>
+                      {c.centre_code} — {c.centre_name ?? ''}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={exportBusy || !exportCentreCode}
+                  onClick={() => {
+                    const centre = centres.find((c) => c.centre_code === exportCentreCode)
+                    if (centre) void handleExportCentre(centre)
+                  }}
+                >
+                  ⬇ Export selected centre
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={exportBusy || centres.length === 0}
+                  onClick={() => void handleExportAll()}
+                >
+                  {exportBusy ? '⏳ Exporting…' : '⬇ Export all centres (CSV)'}
+                </button>
+              </div>
+            </div>
+            {exportMsg ? <p style={{ marginBottom: '12px', fontSize: '14px' }}>{exportMsg}</p> : null}
             {attendanceLoading ? (
               <div className="state-screen state-compact">
                 <div className="loading-spinner" />
@@ -793,6 +861,7 @@ export default function GccTbcExamsPage({ onBack }: Props) {
                         <th style={{ backgroundColor: '#d4edda' }}>✓ Present</th>
                         <th style={{ backgroundColor: '#f8d7da' }}>✗ Absent</th>
                         <th>Attendance %</th>
+                        <th>Export</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -813,6 +882,19 @@ export default function GccTbcExamsPage({ onBack }: Props) {
                             }}>
                               {summary.percentage}%
                             </strong>
+                          </td>
+                          <td style={{ textAlign: 'center' }}>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              disabled={exportBusy}
+                              onClick={() => {
+                                const centre = centres.find((c) => c.centre_code === summary.centre_code)
+                                if (centre) void handleExportCentre(centre)
+                              }}
+                            >
+                              ⬇ CSV
+                            </button>
                           </td>
                         </tr>
                       ))}

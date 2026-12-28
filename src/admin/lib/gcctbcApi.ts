@@ -1,12 +1,12 @@
 /**
- * Client for the GCC TBC / MSCE Exam Attendance App's own PHP + MySQL backend
- * (separate from Supabase — this is the new database the Flutter app writes to).
+ * Client for the website's own PHP API (website-api/ folder), which reads the
+ * EXAMSTUDENTSCENTRE11 database. It is separate from the GCC TBC exam app's
+ * backend, so changes to one do not affect the other.
  *
- * Base URL: set VITE_GCCTBC_API_BASE in .env.local to override; defaults to
- * the production API so this works out of the box with no setup.
+ * Base URL: set VITE_GCCTBC_API_BASE in .env.local to override.
  */
 
-const DEFAULT_API_BASE = 'https://api1.digitrixmedia.com/MSCE_EXAM_APP/api'
+const DEFAULT_API_BASE = 'https://api1.digitrixmedia.com/MSCE_WEBSITE_API/api'
 
 function apiBase(): string {
   const fromEnv = (import.meta.env.VITE_GCCTBC_API_BASE as string | undefined)?.trim()
