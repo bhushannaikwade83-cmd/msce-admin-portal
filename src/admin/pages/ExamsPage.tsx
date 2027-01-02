@@ -81,47 +81,6 @@ function Banner({ title, subtitle }: { title: string; subtitle: string }) {
   );
 }
 
-/* Dashboard-style tile (same look as the home page tiles, no background) */
-function TileCard({
-  icon,
-  title,
-  description,
-  accent,
-  index,
-  onClick,
-}: {
-  icon: string
-  title: string
-  description: string
-  accent: { from: string; to: string }
-  index: number
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      className="ov-tile"
-      style={{ '--from': accent.from, '--to': accent.to, animationDelay: `${index * 90}ms` } as CSSProperties}
-      onClick={onClick}
-      onPointerMove={(e) => {
-        const r = e.currentTarget.getBoundingClientRect()
-        e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`)
-        e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`)
-      }}
-    >
-      <span className="ov-tile-spot" aria-hidden />
-      <span className="ov-tile-icon-wrap" aria-hidden>
-        <span className="ov-tile-icon">{icon}</span>
-      </span>
-      <span className="ov-tile-body">
-        <span className="ov-tile-title">{title}</span>
-        <span className="ov-tile-desc">{description}</span>
-      </span>
-      <span className="ov-tile-arrow" aria-hidden>→</span>
-    </button>
-  )
-}
-
 /* Navigation card */
 function ExamCard({
   icon,
@@ -307,42 +266,10 @@ export default function ExamsPage() {
     );
   }
 
-  if (currentPage === 'jan2027Tab') {
-    return (
-      <div style={pageWrap}>
-        <SubPageHeader
-          title="January 2027 Exam"
-          subtitle="Batches and students"
-          onBack={() => setCurrentPage('main')}
-        />
-        <div style={{ ...container, marginTop: '8px' }}>
-          <div className="ov-tiles">
-            <TileCard
-              icon="🗂️"
-              title="Centres"
-              description="Batch date, time and students"
-              accent={{ from: '#ea580c', to: '#9a3412' }}
-              index={0}
-              onClick={() => setCurrentPage('jan2027Batches')}
-            />
-            <TileCard
-              icon="👥"
-              title="Students"
-              description="Search students by seat or name"
-              accent={{ from: '#7c3aed', to: '#5b21b6' }}
-              index={1}
-              onClick={() => setCurrentPage('jan2027Students')}
-            />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   const mainTiles: { icon: string; title: string; description: string; accent: Accent; page: Page }[] = [
     { icon: '🗓️', title: 'July 2026 Exam', description: 'Exam centres and students', accent: BLUE, page: 'july2026' },
     { icon: '📲', title: '11 Centres Re Exam 2026', description: 'Re-exam for 11 centres', accent: PURPLE, page: 'gcctbc' },
-    { icon: '📅', title: 'January 2027 Exam', description: 'Batches and students', accent: { from: '#ea580c', to: '#9a3412', glow: 'rgba(234, 88, 12, 0.35)' }, page: 'jan2027Tab' },
+    { icon: '📅', title: 'January 2027 Exam', description: 'Batches and students', accent: { from: '#ea580c', to: '#9a3412', glow: 'rgba(234, 88, 12, 0.35)' }, page: 'jan2027' },
   ]
   return (
     <div style={pageWrap}>

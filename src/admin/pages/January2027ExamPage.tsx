@@ -502,6 +502,71 @@ type StudentFilter = 'all' | 'present' | 'absent';
 // Entry photos are stored sideways. Default display turn (degrees); each photo can be turned further with its button.
 const DEFAULT_PHOTO_TURN = -90;
 
+type PreviewPhoto = { url: string; title: string; turn?: number };
+
+// Full-size photo preview. Click outside, ✕ or Esc to close.
+function PhotoPreview({ photo, onClose }: { photo: PreviewPhoto; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div
+      onClick={onClose}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1000,
+        background: 'rgba(2,6,23,0.88)',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '16px',
+      }}
+    >
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close preview"
+        style={{
+          position: 'absolute',
+          top: '14px',
+          right: '14px',
+          width: '40px',
+          height: '40px',
+          borderRadius: '50%',
+          border: 'none',
+          background: 'rgba(255,255,255,0.15)',
+          color: 'white',
+          fontSize: '20px',
+          cursor: 'pointer',
+        }}
+      >
+        ✕
+      </button>
+      <div style={{ color: 'white', fontWeight: 700, fontSize: '14px', marginBottom: '10px', textAlign: 'center' }}>{photo.title}</div>
+      <img
+        src={photo.url}
+        alt={photo.title}
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          maxWidth: '90vw',
+          maxHeight: '80vh',
+          objectFit: 'contain',
+          borderRadius: '8px',
+          background: '#0f172a',
+          transform: `rotate(${photo.turn ?? 0}deg)`,
+        }}
+      />
+    </div>
+  );
+}
+
 function photoStyle(turn: number): CSSProperties {
   const sideways = turn % 180 !== 0;
   if (!sideways) {
@@ -534,6 +599,7 @@ function BatchStudentsView({
   const [filter, setFilter] = useState<StudentFilter>('all');
   const [turns, setTurns] = useState<Record<string, number>>({});
   const [seating, setSeating] = useState<JanPhoto[]>([]);
+  const [preview, setPreview] = useState<PreviewPhoto | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -607,8 +673,14 @@ function BatchStudentsView({
                     Photo {p.no}{p.optional ? ' (Optional)' : ''}
                   </div>
                   {p.url ? (
-                    <a href={p.url} target="_blank" rel="noreferrer">
-                      <img src={p.url} alt={`Seating photo ${p.no}`} loading="lazy" style={{ width: '100%', aspectRatio: '3 / 4', objectFit: 'cover', borderRadius: '6px', background: '#f3f4f6', display: 'block' }} />
+                    <a
+                      href={p.url}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setPreview({ url: p.url ?? '', title: `Seating photo ${p.no}` });
+                      }}
+                    >
+                      <img src={p.url} alt={`Seating photo ${p.no}`} loading="lazy" style={{ cursor: 'zoom-in', width: '100%', aspectRatio: '3 / 4', objectFit: 'cover', borderRadius: '6px', background: '#f3f4f6', display: 'block' }} />
                     </a>
                   ) : (
                     <div style={{ width: '100%', aspectRatio: '3 / 4', borderRadius: '6px', background: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#999', fontSize: '11px' }}>Not uploaded</div>
@@ -619,6 +691,7 @@ function BatchStudentsView({
             </div>
           </div>
         )}
+        {preview && <PhotoPreview photo={preview} onClose={() => setPreview(null)} />}
         {data && (
           <>
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
@@ -639,7 +712,13 @@ function BatchStudentsView({
                       <div>
                         <div style={{ fontSize: '10px', fontWeight: 700, color: '#555', marginBottom: '3px' }}>ORIGINAL</div>
                         {s.photo_url ? (
-                          <img src={s.photo_url} alt={`${s.student_name} original`} loading="lazy" style={{ width: '100%', aspectRatio: '3 / 4', objectFit: 'cover', borderRadius: '6px', background: '#f3f4f6', display: 'block' }} />
+                          <img
+                            src={s.photo_url}
+                            alt={`${s.student_name} original`}
+                            title="Click to preview"
+                            onClick={() => setPreview({ url: s.photo_url ?? '', title: `${s.student_name} — Original` })}
+                            loading="lazy"
+                            style={{ cursor: 'zoom-in', width: '100%', aspectRatio: '3 / 4', objectFit: 'cover', borderRadius: '6px', background: '#f3f4f6', display: 'block' }} />
                         ) : (
                           <div style={{ width: '100%', aspectRatio: '3 / 4', borderRadius: '6px', background: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#999', fontSize: '11px' }}>No photo</div>
                         )}
@@ -652,8 +731,16 @@ function BatchStudentsView({
                               <img
                                 src={s.entry_photo_url}
                                 alt={`${s.student_name} attendance`}
+                                title="Click to preview"
                                 loading="lazy"
-                                style={photoStyle(turns[s.seat_no] ?? DEFAULT_PHOTO_TURN)}
+                                onClick={() =>
+                                  setPreview({
+                                    url: s.entry_photo_url ?? '',
+                                    title: `${s.student_name} — Attendance ${formatDateTime(s.entry_at)}`,
+                                    turn: turns[s.seat_no] ?? DEFAULT_PHOTO_TURN,
+                                  })
+                                }
+                                style={{ ...photoStyle(turns[s.seat_no] ?? DEFAULT_PHOTO_TURN), cursor: 'zoom-in' }}
                               />
                             </div>
                             <button
