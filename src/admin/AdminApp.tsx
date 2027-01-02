@@ -159,7 +159,7 @@ function AuthenticatedApp() {
       >
       {visibleTabs.includes('overview') && activeTab === 'overview' ? (
         <TabPanel active>
-          <OverviewPanel />
+          <OverviewPanel tabs={visibleTabs} onOpen={setTab} />
         </TabPanel>
       ) : null}
       {visibleTabs.includes('admins') && activeTab === 'admins' ? (

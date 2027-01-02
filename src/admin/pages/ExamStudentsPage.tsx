@@ -204,37 +204,40 @@ export default function ExamStudentsPage({ onBack }: Props) {
         timestamp: new Date().toLocaleTimeString(),
       });
 
-      const sb = getSupabase();
+      // MySQL (exam app API): one row per student-subject, with original photo and entry photo/time.
+      const EXAM_API = 'https://api1.digitrixmedia.com/MSCE_EXAM_APP/api';
+      const res = await fetch(
+        `${EXAM_API}/get_students.php?centre_code=${encodeURIComponent(centreCode)}&exam_type=typewriting`,
+        { cache: 'no-store' },
+      );
+      const payload = await res.json();
+      if (!res.ok || !payload?.ok) throw new Error(payload?.error ?? `HTTP ${res.status}`);
 
-      // ✅ Fetch students with pagination (include photo_url)
-      let allStudentsData: any[] = [];
-      const pageSize = 1000;
-
-      for (let page = 0; page < 150; page++) {
-        const start = page * pageSize;
-        const end = start + pageSize - 1;
-
-        const { data, error } = await sb
-          .from('exam_students')
-          .select('*')
-          .eq('centre_code', centreCode)
-          .range(start, end)
-          .order('seat_no', { ascending: true });
-
-        if (error || !data || data.length === 0) {
-          console.log(`%c✅ LOADED ${allStudentsData.length} TOTAL STUDENTS`, 'color: #0984e3;', {
-            centreCode,
-            totalCount: allStudentsData.length,
-            pagesScanned: page,
+      // Map to the row shape this page already renders.
+      const allStudentsData: any[] = [];
+      (payload.students ?? []).forEach((st: any) => {
+        (st.subjects ?? []).forEach((sub: any) => {
+          allStudentsData.push({
+            id: sub.id,
+            student_name: st.displayName,
+            institute_id: '',
+            centre_code: centreCode,
+            seat_no: sub.seat_number,
+            subject_name: sub.course,
+            batch: sub.batch_name,
+            exam_date: sub.exam_date,
+            start_time: sub.start_time,
+            end_time: null,
+            photo_url: st.photoUrl || null,
+            entry_photo_url: sub.entry_photo_url || null,
+            entry_photo_at: sub.entry_photo_at || null,
+            entry_latitude: sub.latitude || null,
+            entry_longitude: sub.longitude || null,
+            entry_at: sub.entry_at || null,
+            entry_history: null,
           });
-          break;
-        }
-
-        allStudentsData = [...allStudentsData, ...data];
-        console.log(`%c📊 Page ${page + 1}:`, 'color: #6c5ce7;', `${data.length} rows (total so far: ${allStudentsData.length})`);
-
-        if (data.length < pageSize) break;
-      }
+        });
+      });
 
       // ✅ Group students by student_name + institute_id + centre_code (merge subjects with details)
       const groupedMap = new Map<string, any>();
@@ -245,7 +248,7 @@ export default function ExamStudentsPage({ onBack }: Props) {
         if (!groupedMap.has(key)) {
           groupedMap.set(key, {
             ...student,
-            photo_url: student.photo_url,  // ✅ Include photo
+            photo_url: student.photo_url || student.photo,  // ✅ Original photo (API sends it as `photo`)
             subjectDetails: [{
               subject: student.subject_name,
               date: student.exam_date,

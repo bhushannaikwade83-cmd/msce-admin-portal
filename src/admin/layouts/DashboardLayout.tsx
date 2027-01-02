@@ -1,6 +1,6 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useDashChromeSync } from '../lib/syncDashChrome'
-import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_TEL } from '../../siteSupport'
+import { SUPPORT_EMAIL } from '../../siteSupport'
 
 export type DashboardTab =
   | 'overview'
@@ -62,6 +62,7 @@ export function DashboardLayout({
 }: Props) {
   const headerRef = useRef<HTMLElement>(null)
   const navRef = useRef<HTMLElement>(null)
+  const navScrollRef = useRef<HTMLDivElement>(null)
   const [signingOut, setSigningOut] = useState(false)
   const visibleTabs = allowedTabs?.length
     ? tabs.filter((t) => allowedTabs.includes(t.id))
@@ -69,6 +70,24 @@ export function DashboardLayout({
   const currentTab = visibleTabs.find((x) => x.id === activeTab) ?? visibleTabs[0]
 
   useDashChromeSync(headerRef, navRef)
+
+  // Keep the active tab visible when the page changes or the window resizes.
+  useEffect(() => {
+    const box = navScrollRef.current
+    const active = box?.querySelector<HTMLElement>('.dash-topnav-item.is-active')
+    active?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
+  }, [activeTab])
+
+  function scrollNav(by: number) {
+    navScrollRef.current?.scrollBy({ left: by, behavior: 'smooth' })
+  }
+
+  // Mouse wheel (vertical) moves the tab bar sideways.
+  function onNavWheel(e: React.WheelEvent<HTMLDivElement>) {
+    const box = navScrollRef.current
+    if (!box || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
+    box.scrollLeft += e.deltaY
+  }
 
   async function handleSignOut() {
     if (signingOut) return
@@ -84,12 +103,12 @@ export function DashboardLayout({
     <div className="dash-shell">
       <header ref={headerRef} className="gov-portal-header dash-shell-header" role="banner">
         <div className="gov-emblem" aria-hidden>
-          🏛️
+          <img src="/images/msce_attendance_app_logo.png" alt="" className="gov-emblem-img" />
         </div>
         <div className="gov-header-text">
-          <div className="gov-header-authority">Government of Maharashtra</div>
-          <div className="gov-header-title">MSCE Admin Portal</div>
-          <div className="gov-header-subtitle">Maharashtra State Council of Examinations</div>
+          <div className="gov-header-title">MSCE Attendance App Admin Portal</div>
+          <div className="gov-header-subtitle">Maharashtra State Council of Examination, Pune</div>
+          <div className="gov-header-designation">Bhushan Naikwade, App Developer, MSCE Attendance App</div>
         </div>
         <div className="gov-header-right dash-header-actions">
           <span className="gov-badge gov-badge-portal">{districtLabel ? 'District' : 'Admin'}</span>
@@ -125,7 +144,15 @@ export function DashboardLayout({
       </header>
 
       <nav ref={navRef} className="dash-topnav" aria-label="Main navigation">
-        <div className="dash-topnav-scroll">
+        <button
+          type="button"
+          className="dash-topnav-arrow"
+          aria-label="Scroll menu left"
+          onClick={() => scrollNav(-220)}
+        >
+          ‹
+        </button>
+        <div ref={navScrollRef} className="dash-topnav-scroll" onWheel={onNavWheel}>
           {visibleTabs.map((t) => (
             <button
               key={t.id}
@@ -140,6 +167,14 @@ export function DashboardLayout({
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className="dash-topnav-arrow"
+          aria-label="Scroll menu right"
+          onClick={() => scrollNav(220)}
+        >
+          ›
+        </button>
         <div className="dash-topnav-page" aria-current="page">
           <span aria-hidden>{currentTab?.icon}</span> {currentTab?.label}
         </div>
@@ -154,13 +189,13 @@ export function DashboardLayout({
               <span className="stripe-w" />
               <span className="stripe-g" />
             </span>
-            &nbsp;© Maharashtra State Council of Examinations (MSCE)
+            &nbsp;© Maharashtra State Council of Examination, Pune (MSCE)
           </span>
           <span className="gov-footer-support">
-            Support:{' '}
+            <span className="gov-footer-support-label">Support:</span>
+            <span className="gov-footer-support-name">Bhushan Naikwade</span>
+            <a href="tel:+919773609077">9773609077</a>
             <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
-            {' · '}
-            <a href={`tel:${SUPPORT_PHONE_TEL}`}>{SUPPORT_PHONE}</a>
           </span>
         </footer>
       </main>

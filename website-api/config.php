@@ -23,7 +23,7 @@ define('DB_PASS', (string) cfg('DB_PASS', ''));
 
 $ALLOWED_ORIGINS = array_values(array_filter(array_map('trim', explode(',', (string) cfg(
     'CORS_ORIGINS',
-    'https://app.msceattendanceapp.in,http://localhost:5173,http://localhost:5174'
+    'https://app.msceattendanceapp.in,http://localhost:5173,http://localhost:5174,http://localhost:5175'
 )))));
 
 function json_out($data, int $status = 200): void {
@@ -71,4 +71,28 @@ function text_or_null($v): ?string {
 
 function float_or_null($v): ?float {
     return ($v === null || $v === '') ? null : (float) $v;
+}
+
+// Main exam-app database (digitrix_MSCE_EXAM_APP): holds batch_details, batch_photos and
+// exam_centres, which the January 2027 batch and photo screens read. Set MAIN_DB_* in .env.
+function main_db_connect(): mysqli {
+    $name = (string) cfg('MAIN_DB_NAME', '');
+    $user = (string) cfg('MAIN_DB_USER', '');
+    if ($name === '' || $user === '') {
+        json_out(['ok' => false, 'message' => 'Main DB not configured: set MAIN_DB_* in website-api/.env'], 500);
+    }
+    mysqli_report(MYSQLI_REPORT_OFF);
+    $conn = @new mysqli(
+        (string) cfg('MAIN_DB_HOST', 'localhost'),
+        $user,
+        (string) cfg('MAIN_DB_PASS', ''),
+        $name,
+        (int) cfg('MAIN_DB_PORT', 3306)
+    );
+    if ($conn->connect_error) {
+        error_log('website-api main DB connect failed: ' . $conn->connect_error);
+        json_out(['ok' => false, 'message' => 'Main database connection failed'], 500);
+    }
+    $conn->set_charset('utf8mb4');
+    return $conn;
 }
